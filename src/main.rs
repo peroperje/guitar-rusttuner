@@ -1,9 +1,6 @@
 use std::io;
 
-use crossterm::{
-    event::{self, Event, KeyCode, KeyEvent, KeyEventKind},
-    //style::Stylize,
-};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::{
     DefaultTerminal, Frame,
     buffer::Buffer,
@@ -51,8 +48,6 @@ impl App {
     fn handle_key_event(&mut self, key_event: KeyEvent) {
         match key_event.code {
             KeyCode::Char('q') => self.exit(),
-            KeyCode::Left => self.decrement_counter(),
-            KeyCode::Right => self.increment_counter(),
             _ => {}
         }
     }
@@ -60,43 +55,18 @@ impl App {
     fn exit(&mut self) {
         self.exit = true;
     }
-
-    fn increment_counter(&mut self) {
-        self.counter += 1;
-    }
-
-    fn decrement_counter(&mut self) {
-        self.counter -= 1;
-    }
 }
 
 impl Widget for &App {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let title = Line::from(" Guitar Tuner in Rust ".bold());
-        let instructions = Line::from(vec![
-            " Decrement ".into(),
-            "<Left>".blue().bold(),
-            " Increment ".into(),
-            "<Right>".blue().bold(),
-            " Quit ".into(),
-            "<Q> ".blue().bold(),
-        ]);
+        let instructions = Line::from(vec![" Quit ".into(), "<Q> ".blue().bold()]);
         let block = Block::bordered()
             .title(title.centered())
             .title_bottom(instructions.centered())
             .border_set(border::THICK)
             .padding(Padding::top(0));
 
-        // let counter_text =
-        //    // Text::from(vec![Line::from(vec![self.counter.to_string().red()])]).bold();
-        //    Span::from(self.counter.to_string()).bold();
-
-        // Paragraph::new(counter_text)
-        //     .centered()
-        //     //.alignment(VerticalAlignment::Center)
-        //     .block(block)
-        //     .render(area, buf);
-        //
         let inner = block.inner(area);
         block.render(area, buf);
         let number_area = inner.centered_vertically(Constraint::Length(8));
