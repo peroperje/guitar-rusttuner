@@ -1,28 +1,33 @@
-use std::io;
+mod audio;
+mod tuner;
+mod ui;
+use std::{io, sync::mpsc, time::Duration};
 
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
-use ratatui::{
-    DefaultTerminal, Frame,
-    buffer::Buffer,
-    layout::{Constraint, Rect},
-    style::{Color, Style, Stylize},
-    symbols::border,
-    text::{Line, Span},
-    widgets::{Block, Padding, Widget},
-};
+use ratatui::{DefaultTerminal, Frame};
 
+use crate::{tuner::TunerReading, ui::TunerWidget};
 use tui_big_text::{BigText, PixelSize};
 
 #[derive(Debug, Default)]
 pub struct App {
-    counter: u8,
+    reading: TunerReading,
     exit: bool,
 }
 
 impl App {
     /// runs the application's main loop until the user quits
-    pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
+    pub fn run(
+        &mut self,
+        terminal: &mut DefaultTerminal,
+        rx: mpsc::Receiver<TunerReading>,
+    ) -> io::Result<()> {
         while !self.exit {
+            // Uzmi sve pristigle podatke sa mikrofona bez blokiranja UI-a
+            while let Ok(new_reading) = rx.try_recv() {
+                self.reading = new_reading;
+            }
+
             terminal.draw(|frame| self.draw(frame))?;
             self.handle_events()?;
         }
@@ -30,25 +35,27 @@ impl App {
     }
 
     fn draw(&self, frame: &mut Frame) {
-        frame.render_widget(self, frame.area());
+        let widget = TunerWidget {
+            reading: &self.reading,
+        };
+        frame.render_widget(widget, frame.area());
     }
 
     fn handle_events(&mut self) -> io::Result<()> {
-        match event::read()? {
-            // it's important to check that the event is a key press event as
-            // crossterm also emits key release and repeat events on Windows.
-            Event::Key(key_event) if key_event.kind == KeyEventKind::Press => {
-                self.handle_key_event(key_event)
+        // event::poll sprečava da UI stoji i čeka taster dok se svira gitara
+        if event::poll(Duration::from_millis(30))? {
+            if let Event::Key(key_event) = event::read()? {
+                if key_event.kind == KeyEventKind::Press {
+                    self.handle_key_event(key_event);
+                }
             }
-            _ => {}
-        };
+        }
         Ok(())
     }
 
     fn handle_key_event(&mut self, key_event: KeyEvent) {
-        match key_event.code {
-            KeyCode::Char('q') => self.exit(),
-            _ => {}
+        if key_event.code == KeyCode::Char('q') {
+            self.exit = true;
         }
     }
 
@@ -85,7 +92,11 @@ impl Widget for &App {
 }
 
 fn main() -> io::Result<()> {
-    ratatui::run(|terminal| App::default().run(terminal))
+    //ratatui::run(|terminal| App::default().run(terminal))
+    let (tx, rx) = mpsc::channel();
+    audio::start_audio_thread(tx);
+
+    ratatui::run(|terminal| App::default().run(terminal, rx))
 }
 
 #[cfg(test)]
