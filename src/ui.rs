@@ -22,7 +22,7 @@ impl Widget for TunerWidget<'_> {
             .title(title.centered())
             .title_bottom(instructions.centered())
             .border_set(border::THICK)
-            .padding(Padding::top(15));
+            .padding(Padding::uniform(1));
 
         let inner = block.inner(area);
         block.render(area, buf);
