@@ -49,36 +49,103 @@ pub const GUITAR_STRINGS: [GuitarNote; 6] = [
 #[derive(Debug, Clone)]
 pub struct TunerReading {
     pub note_name: String,
-    pub diff: i32, // Razlika od ciljanog tona (u centima, 0 = naštimovano)
-    pub frequency: f32,
+    pub live_diff: f32,
     pub is_active: bool,
+    pub last_avg: Option<(String, f32)>,
 }
 
 impl Default for TunerReading {
     fn default() -> Self {
         Self {
             note_name: "-".to_string(),
-            diff: 0,
-            frequency: 0.0,
+            live_diff: 0.00,
             is_active: false,
+            last_avg: None,
         }
     }
 }
 
-pub fn analyze_frequency(freq: f32) -> Option<TunerReading> {
-    // Pronađi žicu u čiji opseg upada detektovana frekvencija
+pub struct TunerTracker {
+    current_note: Option<String>,
+    samples: Vec<f32>,
+    smoothed_diff: f32,
+    last_avg: Option<(String, f32)>,
+}
+
+impl TunerTracker {
+    pub fn new() -> Self {
+        Self {
+            current_note: None,
+            samples: Vec::new(),
+            smoothed_diff: 0.0,
+            last_avg: None,
+        }
+    }
+
+    pub fn update(&mut self, freq: Option<f32>) -> TunerReading {
+        match freq.and_then(find_note_and_cents) {
+            Some((note, cents)) => {
+                if self.current_note.as_deref() != Some(note) {
+                    self.current_note = Some(note.to_string());
+                    self.samples.clear();
+                    self.smoothed_diff = cents;
+                } else {
+                    self.smoothed_diff = 0.75 * self.smoothed_diff + 0.25 * cents;
+                }
+
+                self.samples.push(cents);
+
+                TunerReading {
+                    note_name: note.to_string(),
+                    live_diff: self.smoothed_diff,
+                    is_active: true,
+                    last_avg: self.last_avg.clone(), // Uvek šalji poslednji sačuvani prosek
+                }
+            }
+            None => {
+                if let Some(note) = self.current_note.take() {
+                    if self.samples.len() >= 3 {
+                        let valid_samples = &self.samples[2..];
+                        let sum: f32 = valid_samples.iter().sum();
+                        let avg = sum / valid_samples.len() as f32;
+                        self.last_avg = Some((note, avg));
+                    }
+                    self.samples.clear();
+                }
+
+                TunerReading {
+                    note_name: "-".to_string(),
+                    live_diff: 0.0,
+                    is_active: false,
+                    last_avg: self.last_avg.clone(), // Prosledi prosek i u tišini
+                }
+            }
+        }
+    }
+}
+
+fn find_note_and_cents(freq: f32) -> Option<(&'static str, f32)> {
     let string = GUITAR_STRINGS
         .iter()
         .find(|s| freq >= s.min_freq && freq <= s.max_freq)?;
-
-    // Formula za razliku u centima: 1200 * log2(f / f_target)
-    // Ako želiš čistu razliku u Hz umesto centi, koristi: (freq - string.target_freq).round() as i32
     let cents = 1200.0 * (freq / string.target_freq).log2();
-
-    Some(TunerReading {
-        note_name: string.name.to_string(),
-        diff: cents.round() as i32,
-        frequency: freq,
-        is_active: true,
-    })
+    Some((string.name, cents))
 }
+//
+// pub fn analyze_frequency(freq: f32) -> Option<TunerReading> {
+//     // Pronađi žicu u čiji opseg upada detektovana frekvencija
+//     let string = GUITAR_STRINGS
+//         .iter()
+//         .find(|s| freq >= s.min_freq && freq <= s.max_freq)?;
+//
+//     // Formula za razliku u centima: 1200 * log2(f / f_target)
+//     // Ako želiš čistu razliku u Hz umesto centi, koristi: (freq - string.target_freq).round() as i32
+//     let cents = 1200.0 * (freq / string.target_freq).log2();
+//
+//     Some(TunerReading {
+//         note_name: string.name.to_string(),
+//         live_diff: cents.round() as f32,
+//         is_active: true,
+//         last_avg: None,
+//     })
+// }

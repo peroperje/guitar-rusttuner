@@ -1,13 +1,12 @@
 mod audio;
 mod tuner;
 mod ui;
-use std::{io, sync::mpsc, time::Duration};
 
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::{DefaultTerminal, Frame};
+use std::{io, sync::mpsc, time::Duration};
 
 use crate::{tuner::TunerReading, ui::TunerWidget};
-use tui_big_text::{BigText, PixelSize};
 
 #[derive(Debug, Default)]
 pub struct App {
@@ -16,7 +15,6 @@ pub struct App {
 }
 
 impl App {
-    /// runs the application's main loop until the user quits
     pub fn run(
         &mut self,
         terminal: &mut DefaultTerminal,
@@ -58,88 +56,11 @@ impl App {
             self.exit = true;
         }
     }
-
-    fn exit(&mut self) {
-        self.exit = true;
-    }
-}
-
-impl Widget for &App {
-    fn render(self, area: Rect, buf: &mut Buffer) {
-        let title = Line::from(" Guitar Tuner in Rust ".bold());
-        let instructions = Line::from(vec![" Quit ".into(), "<Q> ".blue().bold()]);
-        let block = Block::bordered()
-            .title(title.centered())
-            .title_bottom(instructions.centered())
-            .border_set(border::THICK)
-            .padding(Padding::top(0));
-
-        let inner = block.inner(area);
-        block.render(area, buf);
-        let number_area = inner.centered_vertically(Constraint::Length(8));
-        let combined_line = Line::from(vec![
-            Span::styled("E: ", Color::LightBlue),
-            Span::styled(self.counter.to_string(), Color::White),
-        ]);
-        let tone_text = BigText::builder()
-            .pixel_size(PixelSize::Full)
-            .style(Style::new().fg(Color::LightBlue))
-            .lines(vec![combined_line])
-            .centered()
-            .build();
-        tone_text.render(number_area, buf);
-    }
 }
 
 fn main() -> io::Result<()> {
-    //ratatui::run(|terminal| App::default().run(terminal))
     let (tx, rx) = mpsc::channel();
     audio::start_audio_thread(tx);
 
     ratatui::run(|terminal| App::default().run(terminal, rx))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use ratatui::style::Style;
-
-    #[test]
-    fn render() {
-        let app = App::default();
-        let mut buf = Buffer::empty(Rect::new(0, 0, 50, 4));
-
-        app.render(buf.area, &mut buf);
-
-        let mut expected = Buffer::with_lines(vec![
-            "┏━━━━━━━━━━━━━ Guitar Tuner in Rust ━━━━━━━━━━━━━┓",
-            "┃                    Value: 0                    ┃",
-            "┃                                                ┃",
-            "┗━ Decrement <Left> Increment <Right> Quit <Q> ━━┛",
-        ]);
-        let title_style = Style::new().bold();
-        let counter_style = Style::new().yellow();
-        let key_style = Style::new().blue().bold();
-        expected.set_style(Rect::new(14, 0, 22, 1), title_style);
-        expected.set_style(Rect::new(28, 1, 1, 1), counter_style);
-        expected.set_style(Rect::new(13, 3, 6, 1), key_style);
-        expected.set_style(Rect::new(30, 3, 7, 1), key_style);
-        expected.set_style(Rect::new(43, 3, 4, 1), key_style);
-
-        assert_eq!(buf, expected);
-    }
-
-    #[test]
-    fn handle_key_event() {
-        let mut app = App::default();
-        app.handle_key_event(KeyCode::Right.into());
-        assert_eq!(app.counter, 1);
-
-        app.handle_key_event(KeyCode::Left.into());
-        assert_eq!(app.counter, 0);
-
-        let mut app = App::default();
-        app.handle_key_event(KeyCode::Char('q').into());
-        assert!(app.exit);
-    }
 }
