@@ -84,7 +84,7 @@ pub fn start_audio_thread(tx: Sender<TunerReading>) {
 
         let mut tracker = TunerTracker::new();
 
-        // Pokrećemo sistemski `parec` koji strimuje sirovi audio na stdout
+        // Starting sys `parec`
         let mut child = Command::new("parec")
             .args([
                 "--format=float32le", // 32-bitni float (little-endian), isti kao u cpal-u
