@@ -1,4 +1,4 @@
-#Guitar rustTuner
+# Guitar rustTuner
 
 Guitar rustTuner is a terminal-based guitar tuner built with Rust. It captures audio
 from a microphone, detects the pitch, identifies one of the six standard
