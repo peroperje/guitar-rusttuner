@@ -44,7 +44,7 @@ impl Widget for TunerWidget<'_> {
         } else {
             Color::Yellow
         };
-        // 1. GORNJI DEO: BigText
+        // 1. Top Part: BigText
         let diff_text = if !self.reading.is_active {
             "--".to_string()
         } else if live_int > 0 {
@@ -65,7 +65,7 @@ impl Widget for TunerWidget<'_> {
             .centered()
             .build();
         tone_text.render(chunks[0], buf);
-        // 2. SREDNJI DEO: Klizač / Igla (-50c do +50c)
+        // 2. Middle Part : Slider (-50c do +50c)
         let (slider_cents, show_needle, slider_color) = if self.reading.is_active {
             (self.reading.live_diff, true, status_color)
         } else if let Some((_, avg_cents)) = self.reading.last_avg {
@@ -88,7 +88,7 @@ impl Widget for TunerWidget<'_> {
         Paragraph::new(needle_line)
             .alignment(Alignment::Center)
             .render(chunks[1], buf);
-        // 3. DONJI DEO: Prosek prethodnog okidanja (AVG)
+        // 3. Bootom Part :(AVG)
         let avg_line = match &self.reading.last_avg {
             Some((note, avg_diff)) => {
                 let avg_int = avg_diff.round() as i32;
